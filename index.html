@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#04030b" />
+  <title>霓虹立方 · NEON TETRIS 3D</title>
+  <meta name="description" content="一个纯手工打造的彩色 3D 网页俄罗斯方块：霓虹光效、SRS 旋转、T-Spin 与 7-Bag 随机。" />
+  <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body data-mode="loading">
+  <div id="app">
+    <canvas id="scene" aria-label="3D 俄罗斯方块游戏画面"></canvas>
+    <div class="bg-veil" aria-hidden="true"></div>
+    <div id="flash" class="flash" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-cube" viewBox="0 0 48 54" aria-hidden="true">
+          <defs>
+            <linearGradient id="cubeTop" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0" stop-color="#8ef7ff" />
+              <stop offset="1" stop-color="#22c8ff" />
+            </linearGradient>
+            <linearGradient id="cubeLeft" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#7d5cff" />
+              <stop offset="1" stop-color="#3a1f9e" />
+            </linearGradient>
+            <linearGradient id="cubeRight" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="#ff62e3" />
+              <stop offset="1" stop-color="#a313a1" />
+            </linearGradient>
+          </defs>
+          <polygon points="24,2 46,14 24,26 2,14" fill="url(#cubeTop)" />
+          <polygon points="2,14 24,26 24,51 2,38" fill="url(#cubeLeft)" />
+          <polygon points="46,14 24,26 24,51 46,38" fill="url(#cubeRight)" />
+          <polygon points="24,2 46,14 24,26 2,14" fill="none" stroke="#d8fbff" stroke-width="1.4" stroke-linejoin="round" opacity=".75" />
+        </svg>
+        <div class="brand-copy">
+          <div class="brand-name">NEON<span>TETRIS</span></div>
+          <div class="brand-sub">霓虹立方 · 3D BLOCK PUZZLE</div>
+        </div>
+      </div>
+
+      <div class="top-actions">
+        <button id="btn-sound" class="icon-btn" type="button" aria-label="开关声音" title="声音 (M)">
+          <svg class="ico-on" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
+            <path d="M16 8.5a5 5 0 0 1 0 7M18.8 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+          <svg class="ico-off" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor" />
+            <path d="M17 9l5 6M22 9l-5 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
+          </svg>
+        </button>
+        <button id="btn-help" class="icon-btn" type="button" aria-label="玩法说明" title="玩法说明">
+          <span class="help-glyph">?</span>
+        </button>
+        <button id="btn-ink" class="icon-btn ink-btn" type="button" aria-label="切换墨水屏模式" title="墨水屏模式（电纸书）">
+          <span class="ink-glyph">墨</span>
+        </button>
+        <button id="btn-pause" class="icon-btn" type="button" aria-label="暂停游戏" title="暂停 (P)">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="6" y="5" width="4.2" height="14" rx="1.6" fill="currentColor" />
+            <rect x="13.8" y="5" width="4.2" height="14" rx="1.6" fill="currentColor" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="hud" id="hud">
+      <aside class="rail rail-left">
+        <section class="panel score-panel">
+          <div class="panel-kicker"><span>SCORE</span><i></i></div>
+          <div id="score" class="score-value">0</div>
+          <div class="best-row"><span>PERSONAL BEST</span><b id="best">0</b></div>
+        </section>
+
+        <section class="panel stats-panel">
+          <div class="stat-row"><span>LEVEL</span><b id="level">1</b></div>
+          <div class="level-track"><i id="level-fill"></i></div>
+          <div class="stat-row"><span>LINES</span><b id="lines">0</b></div>
+          <div class="stat-row"><span>TIME</span><b id="time">00:00</b></div>
+        </section>
+
+        <section class="panel combo-panel" id="combo-panel">
+          <div class="combo-head"><span>COMBO</span><em id="b2b" class="b2b-chip">B2B</em></div>
+          <b id="combo">—</b>
+          <div class="combo-hint">连续消行可叠加奖励</div>
+        </section>
+      </aside>
+
+      <aside class="rail rail-right">
+        <section class="panel mini-panel hold-panel">
+          <div class="panel-head"><span class="panel-label">HOLD</span><kbd>C</kbd></div>
+          <canvas id="hold-canvas" class="preview-canvas hold-canvas" width="180" height="130"></canvas>
+          <div class="hold-empty" id="hold-empty">按 C 暂存</div>
+        </section>
+
+        <section class="panel mini-panel next-panel">
+          <div class="panel-head"><span class="panel-label">NEXT</span><span class="next-count">×3</span></div>
+          <canvas id="next-canvas" class="preview-canvas next-canvas" width="180" height="280"></canvas>
+        </section>
+
+        <section class="panel help-panel">
+          <div class="panel-kicker"><span>CONTROLS</span><i></i></div>
+          <div class="key-grid">
+            <kbd>←</kbd><kbd>→</kbd><span>横移</span>
+            <kbd>↑</kbd><span>旋转</span><kbd>Z</kbd>
+            <kbd>↓</kbd><span>软降</span><kbd>SPACE</kbd>
+            <kbd>C</kbd><span>暂存</span><kbd>P</kbd>
+          </div>
+          <div class="help-foot">SPACE 瞬降 · Z 逆旋 · P 暂停</div>
+        </section>
+      </aside>
+    </div>
+
+    <div class="mobile-hud" id="mobile-hud">
+      <div class="m-stat"><span>SCORE</span><b id="m-score">0</b></div>
+      <div class="m-stat"><span>LEVEL</span><b id="m-level">1</b></div>
+      <div class="m-stat"><span>LINES</span><b id="m-lines">0</b></div>
+      <div class="m-hold">
+        <span>HOLD</span>
+        <div class="m-hold-piece" id="m-hold" aria-label="暂存的方块"><i class="ph">—</i></div>
+      </div>
+      <div class="m-next">
+        <span>NEXT</span>
+        <canvas id="m-next-canvas" width="120" height="150" aria-label="下一个方块"></canvas>
+      </div>
+    </div>
+
+    <div class="touch-controls" id="touch-controls">
+      <div class="touch-cluster">
+        <button type="button" class="touch-btn" data-action="left" aria-label="左移">◀</button>
+        <button type="button" class="touch-btn" data-action="down" aria-label="软降">▼</button>
+        <button type="button" class="touch-btn" data-action="right" aria-label="右移">▶</button>
+      </div>
+      <div class="touch-cluster">
+        <button type="button" class="touch-btn small" data-action="hold" aria-label="暂存">HOLD</button>
+        <button type="button" class="touch-btn" data-action="rotate" aria-label="旋转">⟳</button>
+        <button type="button" class="touch-btn small" data-action="pause" aria-label="暂停">暂停</button>
+        <button type="button" class="touch-btn accent" data-action="drop" aria-label="瞬降">DROP</button>
+      </div>
+    </div>
+
+    <div id="announce" class="announce" aria-live="polite">
+      <b id="announce-main"></b>
+      <span id="announce-sub"></span>
+    </div>
+    <div id="toast" class="toast" role="status"></div>
+
+    <section id="screen-title" class="screen screen-title is-active">
+      <div class="title-stars" aria-hidden="true"></div>
+      <div class="title-inner">
+        <div class="title-eyebrow"><i></i><span>3D BLOCK PUZZLE · EST. 2026</span><i></i></div>
+        <h1 class="title-logo">
+          <span class="logo-neon">NEON</span>
+          <span class="logo-tetris">TETRIS</span>
+        </h1>
+        <div class="title-cn"><span>霓</span><span>虹</span><span>立</span><span>方</span></div>
+        <p class="title-tagline">在霓虹深渊中，堆叠属于你的光。</p>
+
+        <div class="title-actions">
+          <button id="btn-start" class="btn btn-primary" type="button">
+            <span class="btn-label">开始游戏</span>
+            <span class="btn-meta">PRESS ENTER</span>
+          </button>
+          <button id="btn-title-help" class="btn btn-ghost" type="button">玩法说明</button>
+        </div>
+
+        <div class="title-meta">
+          <div class="title-best">
+            <span>PERSONAL BEST</span>
+            <b id="title-best">0</b>
+          </div>
+          <div class="title-rule"></div>
+          <div class="title-badges">
+            <span>SRS 旋转</span>
+            <span>7-BAG 随机</span>
+            <span>T-SPIN</span>
+          </div>
+        </div>
+
+        <div class="title-hint">
+          <kbd>←</kbd><kbd>→</kbd> 移动
+          <kbd>↑</kbd> 旋转
+          <kbd>SPACE</kbd> 瞬降
+          <kbd>C</kbd> 暂存
+        </div>
+      </div>
+      <div class="title-corner tl"></div>
+      <div class="title-corner tr"></div>
+      <div class="title-corner bl"></div>
+      <div class="title-corner br"></div>
+      <div class="title-version">NEON ENGINE / WEBGL · V1.0</div>
+    </section>
+
+    <section id="screen-pause" class="screen screen-modal" aria-hidden="true">
+      <div class="modal-card pause-card">
+        <div class="modal-kicker">SYSTEM PAUSED</div>
+        <h2 class="modal-title"><span>PAUSED</span></h2>
+        <p class="modal-sub">游戏已暂停。深呼吸，想好下一块该去哪儿。</p>
+        <div class="pause-stats">
+          <div><span>SCORE</span><b id="pause-score">0</b></div>
+          <div><span>LINES</span><b id="pause-lines">0</b></div>
+          <div><span>LEVEL</span><b id="pause-level">1</b></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-resume" class="btn btn-primary" type="button"><span class="btn-label">继续游戏</span><span class="btn-meta">PRESS P</span></button>
+          <button id="btn-pause-help" class="btn btn-ghost" type="button">操作说明</button>
+          <button id="btn-quit" class="btn btn-quiet" type="button">返回标题</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-over" class="screen screen-modal" aria-hidden="true">
+      <div class="modal-card over-card">
+        <div class="modal-kicker danger">STACK OVERFLOW</div>
+        <h2 class="modal-title over-title">GAME <span>OVER</span></h2>
+        <p class="modal-sub">光之堆叠结束了，但霓虹不会熄灭。</p>
+        <div class="new-best" id="new-best">NEW PERSONAL BEST</div>
+        <div class="over-score-wrap">
+          <span>FINAL SCORE</span>
+          <b id="over-score">0</b>
+        </div>
+        <div class="over-stats">
+          <div><span>LINES</span><b id="over-lines">0</b></div>
+          <div><span>LEVEL</span><b id="over-level">1</b></div>
+          <div><span>TETRIS</span><b id="over-tetris">0</b></div>
+          <div><span>T-SPIN</span><b id="over-tspin">0</b></div>
+          <div><span>MAX COMBO</span><b id="over-combo">0</b></div>
+          <div><span>TIME</span><b id="over-time">00:00</b></div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-again" class="btn btn-primary" type="button"><span class="btn-label">再来一局</span><span class="btn-meta">ENTER</span></button>
+          <button id="btn-over-quit" class="btn btn-quiet" type="button">返回标题</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="screen-help" class="screen screen-modal" aria-hidden="true">
+      <div class="modal-card help-card">
+        <div class="modal-kicker">HOW TO PLAY</div>
+        <h2 class="modal-title help-title">玩法 <span>说明</span></h2>
+        <div class="help-columns">
+          <div>
+            <h3>操作</h3>
+            <div class="help-list">
+              <div><span><kbd>←</kbd><kbd>→</kbd></span><b>左右移动</b></div>
+              <div><span><kbd>↑</kbd> / <kbd>X</kbd></span><b>顺时针旋转</b></div>
+              <div><span><kbd>Z</kbd></span><b>逆时针旋转</b></div>
+              <div><span><kbd>↓</kbd></span><b>软降（+1 分/格）</b></div>
+              <div><span><kbd>SPACE</kbd></span><b>瞬降（+2 分/格）</b></div>
+              <div><span><kbd>C</kbd> / <kbd>SHIFT</kbd></span><b>暂存方块</b></div>
+              <div><span><kbd>P</kbd> / <kbd>ESC</kbd></span><b>暂停</b></div>
+              <div><span><kbd>M</kbd></span><b>静音</b></div>
+            </div>
+          </div>
+          <div>
+            <h3>得分</h3>
+            <div class="score-table">
+              <div><span>单行 / DOUBLE</span><b>100 / 300</b></div>
+              <div><span>三行 / TETRIS</span><b>500 / 800</b></div>
+              <div><span>T-SPIN</span><b>最高 1600</b></div>
+              <div><span>BACK-TO-BACK</span><b>×1.5</b></div>
+              <div><span>COMBO</span><b>+50 × 连击</b></div>
+              <div><span>PERFECT CLEAR</span><b>+3000</b></div>
+            </div>
+            <div class="help-tip">每消 10 行提升一级，下落速度会越来越快。用 <b>HOLD</b> 把不合适的方块留到以后，用 <b>ghost</b> 预判落点。</div>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button id="btn-close-help" class="btn btn-primary" type="button"><span class="btn-label">明白了</span><span class="btn-meta">ESC</span></button>
+        </div>
+      </div>
+    </section>
+
+    <div id="loading" class="loading">
+      <div class="loading-cube"><span></span><span></span><span></span></div>
+      <div class="loading-text">正在点亮霓虹…</div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

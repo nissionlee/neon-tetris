@@ -1,0 +1,14 @@
+node_modules/
+test-artifacts/
+*.log
+.DS_Store
+Thumbs.db
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+.env*
+!.env.example
+dist/
+

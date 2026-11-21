@@ -1,0 +1,71 @@
+import { createServer } from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { extname, join, normalize, resolve } from 'node:path';
+import { chromium } from 'playwright-core';
+const root=resolve(process.cwd());
+await mkdir('shots', { recursive: true });
+const MIME={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2'};
+const server=createServer(async(req,res)=>{try{let p=new URL(req.url,'http://x').pathname;if(p==='/')p='/index.html';const f=normalize(join(root,decodeURIComponent(p)));const d=await readFile(f);res.writeHead(200,{'Content-Type':MIME[extname(f)]||'application/octet-stream'});res.end(d);}catch{res.writeHead(404);res.end()}});
+await new Promise(ok=>server.listen(4197,'127.0.0.1',ok));
+const browser=await chromium.launch({headless:true,executablePath:'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',args:['--no-sandbox','--ignore-gpu-blocklist','--enable-gpu-rasterization','--disable-dev-shm-usage']});
+const errors=[];
+async function open(viewport,mobile=false){
+ const ctx=await browser.newContext({viewport,deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile});
+ const page=await ctx.newPage();
+ page.on('pageerror',e=>errors.push(e.message)); page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ await page.goto('http://127.0.0.1:4197/',{waitUntil:'domcontentloaded',timeout:60000});
+ await page.waitForFunction(()=>window.__sceneReady===true,null,{timeout:60000});
+ await page.waitForTimeout(1800);
+ return {ctx,page};
+}
+const setupHero=async(page)=>{
+ await page.click('#btn-start');
+ await page.waitForTimeout(700);
+ await page.evaluate(()=>{
+   const api=window.__neonTetris, g=api.game, s=api.stage;
+   api.setQuality(2);
+   g.state='paused';
+   g.score=12840; g.lines=38; g.level=4; g.b2b=true; g.combo=2; g.elapsed=124.6;
+   const rows=Array.from({length:20},()=>Array(10).fill(null));
+   rows[0]=['J','J','L','L','O','O','T','T','S','S'];
+   rows[1]=['J','J','L','L','O','O','T','T','S','S'];
+   rows[2]=['I','I','I','I','Z','Z',null,null,'T','T'];
+   rows[3]=['S','S','T','T','Z','Z',null,null,'T','T'];
+   rows[4]=[null,null,'S','S',null,'J','J','L','L','O'];
+   rows[5]=['Z','Z',null,null,'T','T','J','L','L','O'];
+   g.board=rows;
+   s.setBoard(rows,{immediate:true});
+   g.hold='L'; g.canHold=false;
+   g.queue=['I','Z','S','O','J','T'];
+   g.piece={type:'T',rot:0,x:3,y:13};
+   const shown=g.clonePiece(g.piece);
+   s.setActive(shown,{spawn:false});
+   s.updateActive(shown,1,{snap:true});
+   s.setGhost(shown,g.getGhostY());
+   api.refresh();
+ });
+ await page.waitForTimeout(700);
+};
+const desk=await open({width:1440,height:900});
+await desk.page.screenshot({path:'shots/final-title.png'});
+await setupHero(desk.page);
+await desk.page.screenshot({path:'shots/final-game.png'});
+// staged tetris clear
+await desk.page.evaluate(()=>{
+ const api=window.__neonTetris, g=api.game, s=api.stage;
+ g.state='playing';
+ const rows=Array.from({length:20},()=>Array(10).fill(null));
+ for(let y=0;y<4;y++)for(let x=0;x<9;x++)rows[y][x]=['I','J','L','O','S','T','Z'][(x+y)%7];
+ g.board=rows; s.setBoard(rows,{immediate:true});
+ g.piece={type:'I',rot:1,x:7,y:0};
+ s.setActive(g.clonePiece(g.piece),{spawn:false});
+ g.hardDrop();
+});
+await desk.page.waitForTimeout(120);
+await desk.page.screenshot({path:'shots/final-clear.png'});
+const mob=await open({width:390,height:844},true);
+await mob.page.screenshot({path:'shots/final-mobile-title.png'});
+await setupHero(mob.page);
+await mob.page.screenshot({path:'shots/final-mobile.png'});
+console.log(JSON.stringify({errors,stats:await desk.page.evaluate(()=>({quality:window.__neonTetris.stage.quality,score:window.__neonTetris.game.score,lines:window.__neonTetris.game.lines,state:window.__neonTetris.game.state}))},null,2));
+await browser.close();await new Promise(ok=>server.close(ok));
