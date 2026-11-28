@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+﻿#!/usr/bin/env node
 /**
  * 把静态文件整理到 dist/ 再交给 wrangler 发布到 Cloudflare Pages。
  * 只做「复制 + 部署」，不会删除工作区里的任何源文件。
@@ -15,7 +15,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dist = join(root, 'dist');
 const preview = process.argv.includes('--preview');
 
-const FILES = ['index.html', 'app.js', 'styles.css', 'README.md', 'THIRD_PARTY_NOTICES.md'];
+const FILES = ['index.html', 'app.js', 'styles.css', 'sw.js', 'manifest.webmanifest', 'README.md', 'THIRD_PARTY_NOTICES.md'];
 
 mkdirSync(dist, { recursive: true });
 for (const file of FILES) {

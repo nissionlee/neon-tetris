@@ -1,5 +1,6 @@
 ﻿import { Tetris, TYPES, SHAPES, COLS, ROWS, COLORS, HARD_DROP_COOLDOWN } from './tetris.js';
-import { Stage, PreviewRenderer, INK_PALETTE } from './stage.js';
+import { Stage, PreviewRenderer } from './stage.js';
+import { FlatStage, INK_PALETTE } from './flat.js';
 import { AudioEngine } from './audio.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -56,6 +57,7 @@ const el = {
   mLevel: $('#m-level'),
   mLines: $('#m-lines'),
   mHold: $('#m-hold'),
+  mNextChip: $('#m-next-chip'),
   titleBest: $('#title-best'),
   screenTitle: $('#screen-title'),
   screenPause: $('#screen-pause'),
@@ -195,38 +197,41 @@ function applyInkBody(on) {
 }
 
 function buildPreviews() {
-  [holdPreview, nextPreview, mobileNextPreview].forEach((p) => p?.setInk?.(inkMode));
-  if (holdPreview && nextPreview && mobileNextPreview) return;
-  holdPreview = new PreviewRenderer($('#hold-canvas'), { rows: 1, ink: inkMode });
-  nextPreview = new PreviewRenderer($('#next-canvas'), { rows: 3, ink: inkMode });
-  mobileNextPreview = new PreviewRenderer($('#m-next-canvas'), { rows: 1, ink: inkMode });
+  // 墨水屏模式完全不用 WebGL：HOLD / NEXT 都用 DOM 缩略图
+  if (inkMode) {
+    holdPreview = null;
+    nextPreview = null;
+    mobileNextPreview = null;
+    return;
+  }
+  holdPreview = new PreviewRenderer($('#hold-canvas'), { rows: 1 });
+  nextPreview = new PreviewRenderer($('#next-canvas'), { rows: 3 });
+  mobileNextPreview = new PreviewRenderer($('#m-next-canvas'), { rows: 1 });
 }
 
 function toggleInk(force) {
   const next = force == null ? !inkMode : !!force;
   if (next === inkMode) return inkMode;
-  inkMode = next;
   try { localStorage.setItem(STORE_INK, next ? '1' : '0'); } catch (_) { /* ignore */ }
-  applyInkBody(next);
-  if (stage) {
-    stage.applyInkMode(next);
-    stage.applyQuality(0);
+  // 霓虹用 WebGL、墨水屏用 Canvas2D，渲染管线不同，重载最稳。
+  // 同时把 URL 上的 ?ink= 去掉，否则刷新后它又会覆盖掉刚保存的选择。
+  try {
+    const url = new URL(location.href);
+    url.searchParams.delete('ink');
+    location.replace(url.toString());
+  } catch (_) {
+    location.reload();
   }
-  buildPreviews();
-  applyDropGuard();
-  window.__noAdaptive = next;
-  if (next) perf.warm = 1e9; else resetPerformance();
-  if (game) {
-    refreshPreviews();
-    updateHud(true);
-    if (game.piece && game.state === 'playing') {
-      stage.setActive(game.piece, { spawn: false });
-      stage.setGhost(game.piece, game.getGhostY());
-    }
-  }
-  stage?.markDirty();
-  showToast(next ? '墨水屏模式 · 已关闭光晕与动态效果' : '霓虹模式 · 光效已恢复');
-  return inkMode;
+  return next;
+}
+
+function registerServiceWorker() {
+  // 只有 http(s) 才注册；file:// 打开时不折腾
+  if (!('serviceWorker' in navigator)) return;
+  if (!location.protocol.startsWith('http')) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => { /* 注册失败不影响游戏 */ });
+  });
 }
 
 function syncSafeArea() {
@@ -248,10 +253,11 @@ function init() {
   inkMode = resolveInkMode();
   applyInkBody(inkMode);
   try {
-    stage = new Stage($('#scene'), { ink: inkMode });
+    // 墨水屏走纯 Canvas2D（快、锐、零光晕）；普通设备继续用 three.js
+    stage = inkMode ? new FlatStage($('#scene')) : new Stage($('#scene'));
   } catch (err) {
     console.error(err);
-    el.loading.innerHTML = '<div class="loading-text" style="max-width:420px;line-height:2;text-align:center">无法启动 WebGL。<br>请使用最新版 Chrome / Edge / Firefox 打开，并确认已开启硬件加速。</div>';
+    el.loading.innerHTML = `<div class="loading-text" style="max-width:420px;line-height:2;text-align:center">无法启动${inkMode ? '画布' : ' WebGL'}。<br>请使用最新版 Chrome / Edge / Firefox 打开，并确认已开启硬件加速。</div>`;
     return;
   }
 
@@ -262,7 +268,6 @@ function init() {
 
   buildPreviews();
   if (inkMode) {
-    // 墨水屏固定用最低画质档：没有后处理，只需要把方块画清楚。
     window.__noAdaptive = true;
     perf.warm = 1e9;
   }
@@ -359,6 +364,7 @@ function init() {
     requestAnimationFrame(loop);
   };
   requestAnimationFrame(loop);
+  registerServiceWorker();
 }
 
 /* ------------------------------- mode + screens ------------------------------ */
@@ -744,8 +750,7 @@ function updateHold() {
  * 小屏 HUD 里的暂存方块：用 DOM 画一个迷你形状图，墨水屏下也看得清，
  * 而且不需要额外的 WebGL 上下文。
  */
-function renderHoldChip(type) {
-  const host = el.mHold;
+function renderPieceChip(host, type) {
   if (!host) return;
   host.dataset.type = type || '';
   if (!type) {
@@ -776,6 +781,10 @@ function renderHoldChip(type) {
   host.innerHTML = html;
 }
 
+function renderHoldChip(type) {
+  renderPieceChip(el.mHold, type);
+}
+
 function syncHoldButton() {
   const btn = document.querySelector('.touch-btn[data-action="hold"]');
   if (!btn || !game) return;
@@ -789,6 +798,7 @@ function refreshPreviews() {
   nextPreview?.render(queue, cellsByType);
   mobileNextPreview?.resize();
   mobileNextPreview?.render(queue.slice(0, 1), cellsByType);
+  renderPieceChip(el.mNextChip, queue[0]);
   updateHold();
 }
 

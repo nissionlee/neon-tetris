@@ -7,6 +7,12 @@
   <title>霓虹立方 · NEON TETRIS 3D</title>
   <meta name="description" content="一个纯手工打造的彩色 3D 网页俄罗斯方块：霓虹光效、SRS 旋转、T-Spin 与 7-Bag 随机。" />
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="俄罗斯方块" />
+  <meta name="application-name" content="霓虹立方" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body data-mode="loading">
@@ -127,6 +133,7 @@
       <div class="m-next">
         <span>NEXT</span>
         <canvas id="m-next-canvas" width="120" height="150" aria-label="下一个方块"></canvas>
+        <div class="m-next-chip" id="m-next-chip" aria-label="下一个方块"><i class="ph">—</i></div>
       </div>
     </div>
 
