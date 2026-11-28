@@ -46,22 +46,37 @@ const localMsg = git(['log', '-1', '--pretty=%B']);
 
 const ref = await api(`/repos/${OWNER}/${REPO}/git/ref/heads/${BRANCH}`);
 const remoteHead = ref.object.sha;
-if (remoteHead === localHead) {
-  console.log('远端已经是最新，无需提交。');
+
+const baseCommit = await api(`/repos/${OWNER}/${REPO}/git/commits/${remoteHead}`);
+const remoteTree = await api(`/repos/${OWNER}/${REPO}/git/trees/${baseCommit.tree.sha}?recursive=1`);
+const remoteFiles = new Map(remoteTree.tree.filter((e) => e.type === 'blob').map((e) => [e.path, e.sha]));
+
+// 本地可能没有远端那个 commit 对象（例如远端由 API 创建），所以按 blob 哈希逐个比较
+const localFiles = new Map(
+  git(['ls-tree', '-r', 'HEAD'])
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => {
+      const [meta, path] = line.split('\t');
+      return [path, meta.split(/\s+/)[2]];
+    }),
+);
+
+const changes = [];
+for (const [path, sha] of localFiles) {
+  if (remoteFiles.get(path) !== sha) changes.push({ status: 'M', path });
+}
+for (const path of remoteFiles.keys()) {
+  if (!localFiles.has(path)) changes.push({ status: 'D', path });
+}
+
+if (changes.length === 0) {
+  console.log('远端内容已经和本地一致，无需提交。');
   process.exit(0);
 }
 
-const changes = git(['diff', '--name-status', `${remoteHead}`, 'HEAD'])
-  .split('\n')
-  .filter(Boolean)
-  .map((line) => {
-    const [status, ...rest] = line.split('\t');
-    return { status, path: rest.join('\t') };
-  });
+console.log(`远端 ${remoteHead.slice(0, 7)} ← 本地 ${localHead.slice(0, 7)}，${changes.length} 个文件变更`);
 
-console.log(`远端 ${remoteHead.slice(0, 7)} → 本地 ${localHead.slice(0, 7)}，${changes.length} 个文件变更`);
-
-const baseCommit = await api(`/repos/${OWNER}/${REPO}/git/commits/${remoteHead}`);
 const entries = [];
 for (const change of changes) {
   if (change.status.startsWith('D')) {
@@ -90,5 +105,4 @@ await api(`/repos/${OWNER}/${REPO}/git/refs/heads/${BRANCH}`, {
   body: JSON.stringify({ sha: commit.sha, force: false }),
 });
 console.log(`✓ 已通过 API 提交：${commit.sha.slice(0, 7)}`);
-// 本地把 origin 指向新提交，方便之后正常 push / pull
-try { git(['update-ref', `refs/remotes/origin/${BRANCH}`, commit.sha]); } catch (_) { /* ignore */ }
+console.log('本地与远端内容一致；网络恢复后如需正常 push，可先 git fetch && git reset --hard origin/main');
