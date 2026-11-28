@@ -1458,3 +1458,13 @@ body[data-ink='1'] .m-next-chip {
 }
 body[data-ink='1'] .m-next-chip i { border-radius: 2px; }
 body[data-ink='1'] .m-next-chip i.ph { color: #777777; font-size: 15px; line-height: 30px; }
+
+/* ---- 安装 / 全屏按钮：默认隐藏，条件满足才显示 ---- */
+#btn-install { display: none; }
+body[data-can-install='1'] #btn-install { display: inline-flex; }
+body[data-can-install='1'] #btn-install {
+  border-color: rgba(80, 230, 255, 0.6);
+  box-shadow: 0 0 18px rgba(34, 228, 255, 0.22);
+}
+body[data-ink='1'] #btn-install { border-color: #111111; box-shadow: none; }
+body[data-ink='1'][data-can-install='1'] #btn-install { border-color: #111111; }
