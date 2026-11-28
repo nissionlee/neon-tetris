@@ -12,6 +12,7 @@
     "test:layout": "node test/layout.test.mjs",
     "test:scene": "node test/scenecheck.mjs",
     "test:ink": "node test/inkcheck.mjs",
+    "test:pwa": "node test/pwacheck.mjs",
     "capture": "node test/capture.mjs",
     "deploy": "node build.mjs --minify && node scripts/deploy.mjs",
     "deploy:preview": "node build.mjs --minify && node scripts/deploy.mjs --preview",

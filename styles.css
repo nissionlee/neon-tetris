@@ -1425,3 +1425,36 @@ body[data-ink='1'] .toast {
   bottom: calc(104px + env(safe-area-inset-bottom));
   font-size: 13px;
 }
+
+/* ---- NEXT 的 DOM 缩略图（墨水屏用，替代 WebGL 预览） ---- */
+.m-next-chip {
+  --cell-w: 2;
+  display: none;
+  grid-template-columns: repeat(var(--cell-w), 7px);
+  grid-auto-rows: 7px;
+  gap: 1px;
+  justify-content: center;
+  align-content: center;
+  min-height: 24px;
+}
+.m-next-chip i { display: block; border-radius: 1.5px; background: transparent; }
+.m-next-chip i.off { background: transparent; }
+.m-next-chip i.ph {
+  grid-column: 1 / -1;
+  background: none;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 13px;
+  line-height: 24px;
+  color: rgba(200, 205, 240, 0.45);
+}
+body[data-ink='1'] #m-next-canvas { display: none; }
+body[data-ink='1'] .m-next-chip {
+  display: grid;
+  grid-template-columns: repeat(var(--cell-w), 9px);
+  grid-auto-rows: 9px;
+  gap: 1.5px;
+  min-height: 30px;
+}
+body[data-ink='1'] .m-next-chip i { border-radius: 2px; }
+body[data-ink='1'] .m-next-chip i.ph { color: #777777; font-size: 15px; line-height: 30px; }

@@ -56,7 +56,7 @@ npm run serve
 - **纸白 + 纯黑**：白井道、纯黑方块、白缝隙分格；不再用灰阶区分方块，对比度拉满。
 - **正视图**：墨水屏用小视角近似正交投影，方块横平竖直、边缘锐利，没有透视倾斜和上半面灰阶。
 - **落点提示只画轮廓**，不会和已经落好的方块混淆。
-- **按需重绘**：静止时不刷新，只在方块移动/消行时重画一帧，避免整屏闪烁与残影。
+- **纯 Canvas2D**：墨水屏完全不用 WebGL，按设备像素画矩形，边缘干净、零光晕；静止时不重绘一帧。
 - **关光晕、关阴影、关抖动、关粒子**：去掉 EffectComposer/UnrealBloom，像素比锁定 1。
 - **UI 放大 + 虚拟按键常驻**：◀ ▼ ▶ / HOLD ⟳ 暂停 DROP，最小 58px，触屏一点就中。
 - **棋盘自动缩进安全区**：不会被顶部状态栏和底部按键挡住出块区。
@@ -66,6 +66,14 @@ npm run serve
 - 右上角点 **「墨」** 按钮手动切换，选择会记在 `localStorage`
 - 网址加参数：`?ink=1` 强制墨水屏 / `?ink=0` 强制霓虹
 - UA 命中汉王、BOOX、Kindle、iReader 等电纸书机型时自动开启
+
+## PWA（可安装到桌面）
+
+已内置 manifest.webmanifest + sw.js：
+
+- Android Chrome / 电纸书浏览器里「添加到主屏幕」，就有独立图标和全屏无地址栏的体验
+- Service worker 联网优先、断网回退缓存，没网也能继续玩
+- 图标是纯黑白 T 字块，和墨水屏主题一致
 
 ## 部署
 
@@ -91,7 +99,10 @@ npm run deploy:preview   # 发预览环境
 index.html              页面与 UI
 styles.css              霓虹视觉样式
 src/tetris.js           游戏规则（SRS、T-Spin、计分、7-Bag）
-src/stage.js            three.js 场景、方块、特效、预览渲染
+src/stage.js            three.js 场景、方块、特效、预览渲染（霓虹模式）
+src/flat.js             纯 Canvas2D 渲染器（墨水屏模式）
+sw.js                   service worker（PWA 离线缓存）
+manifest.webmanifest    PWA 清单
 src/audio.js            WebAudio 合成器与背景音乐
 src/main.js             游戏循环、输入、UI 粘合
 app.js                  构建产物（index.html 直接引用）
@@ -102,6 +113,7 @@ test/logic.test.mjs     规则单元测试
 test/pacing.test.mjs    下落节奏 / 入场缓冲 / 单帧不越格
 test/scenecheck.mjs     消行重排、虚影贴合、背景遮挡（需 WebGL）
 test/inkcheck.mjs       墨水屏模式：汉王 1680×1264 与 1264×1680 双视口
+test/pwacheck.mjs       PWA：manifest / service worker / 断网可打开
 test/smoke.mjs          浏览器冒烟测试（Playwright）
 test/layout.test.mjs    响应式布局 / file:// / 触控测试
 test/capture.mjs        生成项目截图
@@ -120,6 +132,8 @@ npm test                   # 规则 + 节奏 + 浏览器冒烟测试
 npm run test:layout        # 多分辨率布局、触控与 file:// 测试
 npm run test:scene         # 消行/虚影/背景渲染回归
 npm run test:ink           # 墨水屏模式回归
+npm run test:pwa           # PWA 与离线缓存回归
+npm run push:api          # github.com 直连不通时，用 API 提交
 ```
 
 想调画面？主要参数集中在 `src/stage.js`：相机 `cameraBase`、色板 `HEX`、辉光 `UnrealBloomPass`、画质档位 `qualityPresets`；墨水屏配色在 `INK_PALETTE`。手感参数在 `src/tetris.js` 顶部（`BASE_DROP_INTERVAL` / `DROP_CURVE` / `SPAWN_DELAY` / `LOCK_DELAY`）。
