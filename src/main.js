@@ -1,4 +1,4 @@
-import { Tetris, TYPES, SHAPES, COLS, ROWS, COLORS } from './tetris.js';
+﻿import { Tetris, TYPES, SHAPES, COLS, ROWS, COLORS, HARD_DROP_COOLDOWN } from './tetris.js';
 import { Stage, PreviewRenderer, INK_PALETTE } from './stage.js';
 import { AudioEngine } from './audio.js';
 
@@ -183,6 +183,11 @@ function updatePerformance(rawDt) {
   }
 }
 
+function applyDropGuard() {
+  // 电纸书触摸更容易连点，瞬降后的静默期拉长到 0.45s，一块一块慢慢放
+  if (game) game.hardDropCooldown = inkMode ? 0.45 : HARD_DROP_COOLDOWN;
+}
+
 function applyInkBody(on) {
   document.body.dataset.ink = on ? '1' : '0';
   const meta = document.querySelector('meta[name="theme-color"]');
@@ -208,6 +213,7 @@ function toggleInk(force) {
     stage.applyQuality(0);
   }
   buildPreviews();
+  applyDropGuard();
   window.__noAdaptive = next;
   if (next) perf.warm = 1e9; else resetPerformance();
   if (game) {
@@ -250,6 +256,7 @@ function init() {
   }
 
   game = new Tetris({ onEvent: handleGameEvent });
+  applyDropGuard();
   audio = new AudioEngine();
   document.body.classList.toggle('is-muted', audio.muted);
 
@@ -997,7 +1004,7 @@ function bindTouch() {
       event.preventDefault();
       if (!game || game.state !== 'playing') return;
       active = true;
-      btn.setPointerCapture?.(event.pointerId);
+      try { btn.setPointerCapture?.(event.pointerId); } catch (_) { /* 指针已释放，忽略 */ }
       if (action === 'left') moveHorizontal(-1);
       else if (action === 'right') moveHorizontal(1);
       else if (action === 'down') {

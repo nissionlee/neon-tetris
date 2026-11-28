@@ -13,19 +13,22 @@ const BOARD_H = ROWS * CELL;
 const CENTER_Y = BOARD_H / 2;
 const HALF_W = BOARD_W / 2;
 
-/** 墨水屏（e-ink）模式用的灰度色板：亮度差拉开，靠纸白缝隙区分方块。 */
+/**
+ * 墨水屏（e-ink）模式：全部方块用同一种近黑色。
+ * 墨水屏只有 16 级灰且对比度有限，靠「颜色深浅」区分方块只会糊成一片；
+ * 改成纯黑方块 + 纸白缝隙 + 正视图，形状和位置一眼就能看清。
+ */
 export const INK_PALETTE = {
-  I: 0x1c1c1c,
-  O: 0x2b2b2b,
-  S: 0x3d3d3d,
-  L: 0x4f4f4f,
-  T: 0x616161,
-  Z: 0x737373,
-  J: 0x858585,
+  I: 0x0d0d0d,
+  O: 0x0d0d0d,
+  S: 0x0d0d0d,
+  L: 0x0d0d0d,
+  T: 0x0d0d0d,
+  Z: 0x0d0d0d,
+  J: 0x0d0d0d,
 };
 const INK_PAPER = 0xffffff;
-const INK_PANEL = 0xf4f4f1;
-const INK_LINE = 0x3a3a3a;
+const INK_LINE = 0xc8c8c8;
 
 const cellX = (x) => x - HALF_W + 0.5;
 const cellY = (y) => y + 0.5;
@@ -76,17 +79,13 @@ function makePanelTexture() {
 }
 
 function makeInkPanelTexture() {
+  // 纯白井道：之前那层「纸纹」在墨水屏上会被放大成灰噪点，直接去掉
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 1024;
+  c.width = 8;
+  c.height = 8;
   const ctx = c.getContext('2d');
   ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, 512, 1024);
-  // 一点点纸纹，避免大面积纯白在墨水屏上显得刺眼
-  ctx.globalAlpha = 0.05;
-  ctx.fillStyle = '#8a8a8a';
-  for (let y = 0; y < 1024; y += 3) ctx.fillRect(0, y, 512, 1);
-  ctx.globalAlpha = 1;
+  ctx.fillRect(0, 0, 8, 8);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
@@ -797,6 +796,24 @@ export class Stage {
     this.blockGeo = new RoundedBoxGeometry(0.91, 0.91, 0.91, 4, 0.11);
     this.edgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.9, 0.9, 0.9));
     this.ghostGeo = new THREE.BoxGeometry(0.88, 0.88, 0.88);
+    // 墨水屏用直角方块：圆角在正视图下会显得糊，直角更接近印刷感
+    this.inkBlockGeo = new THREE.BoxGeometry(0.93, 0.93, 0.93);
+    this.inkGhostEdgeGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(0.88, 0.88, 0.88));
+    this.inkGhostEdgeMaterial = new THREE.LineBasicMaterial({
+      color: 0x5a5a5a,
+      transparent: true,
+      opacity: 0.9,
+      depthWrite: false,
+    });
+    this.inkGhostEdgeMaterial.userData.shared = true;
+    // 墨水屏里所有方块同色，正在操作的方块用一圈白描边区分出来
+    this.inkActiveEdgeMaterial = new THREE.LineBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 1,
+      depthWrite: false,
+    });
+    this.inkActiveEdgeMaterial.userData.shared = true;
 
     this.materials = {};
     this.activeMaterials = {};
@@ -859,37 +876,40 @@ export class Stage {
   makeBlock(type, { active = false, ghost = false, edge = true, castShadow = true } = {}) {
     const group = new THREE.Group();
     if (ghost) {
+      if (this.ink) {
+        // 墨水屏的落点提示只画轮廓：实心灰块会被误认成已经落好的方块
+        const edgeLine = new THREE.LineSegments(this.inkGhostEdgeGeo, this.inkGhostEdgeMaterial);
+        edgeLine.position.z = 0.02;
+        group.add(edgeLine);
+        return group;
+      }
       const mesh = new THREE.Mesh(this.ghostGeo, this.ghostMaterial(type));
       mesh.renderOrder = 1;
       group.add(mesh);
-      if (!this.ink) {
-        const edgeLine = new THREE.LineSegments(
-          this.edgeGeo,
-          new THREE.LineBasicMaterial({
-            color: HEX[type],
-            transparent: true,
-            opacity: 0.25,
-            depthWrite: false,
-            blending: THREE.AdditiveBlending,
-          }),
-        );
-        group.add(edgeLine);
-      } else {
-        const edgeLine = new THREE.LineSegments(
-          this.edgeGeo,
-          new THREE.LineBasicMaterial({ color: 0x1a1a1a, transparent: true, opacity: 0.5, depthWrite: false }),
-        );
-        group.add(edgeLine);
-      }
+      const edgeLine = new THREE.LineSegments(
+        this.edgeGeo,
+        new THREE.LineBasicMaterial({
+          color: HEX[type],
+          transparent: true,
+          opacity: 0.25,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+        }),
+      );
+      group.add(edgeLine);
       return group;
     }
-    const mesh = new THREE.Mesh(this.blockGeo, this.faceMaterial(type, active));
+    const mesh = new THREE.Mesh(this.ink ? this.inkBlockGeo : this.blockGeo, this.faceMaterial(type, active));
     mesh.castShadow = castShadow && !this.ink;
     mesh.receiveShadow = !this.ink;
     group.add(mesh);
     if (edge && !this.ink) {
       const line = new THREE.LineSegments(this.edgeGeo, this.edgeMaterials[type]);
       line.scale.setScalar(1.015);
+      line.renderOrder = 2;
+      group.add(line);
+    } else if (active && this.ink) {
+      const line = new THREE.LineSegments(this.edgeGeo, this.inkActiveEdgeMaterial);
       line.renderOrder = 2;
       group.add(line);
     }
@@ -1131,7 +1151,8 @@ export class Stage {
         const child = this.ghostGroup.children.pop();
         this.ghostGroup.remove(child);
         child.traverse((o) => {
-          if (o.isLineSegments && o.material) o.material.dispose();
+          // 共享材质（墨水屏的轮廓线）不能随方块一起释放
+          if (o.isLineSegments && o.material && !o.material.userData.shared) o.material.dispose();
         });
       }
       for (const [cx, cy] of cellsOf(piece)) {
@@ -1369,15 +1390,22 @@ export class Stage {
     const h = window.innerHeight;
     const aspect = w / h;
     this.camera.aspect = aspect;
-    this.camera.fov = aspect < 0.75 ? 47 : 43;
-    if (aspect < 0.75) {
-      this.cameraBase = { yaw: 0.18, radius: 34.5, height: 1.7, lookY: 9.8, fov: 47 };
-    } else if (aspect < 1.15) {
-      this.cameraBase = { yaw: 0.23, radius: 33.5, height: 2.1, lookY: 9.8, fov: 45 };
-    } else if (window.innerHeight < 520) {
-      this.cameraBase = { yaw: 0.2, radius: 42, height: 1.8, lookY: 10.2, fov: 43 };
+    if (this.ink) {
+      // 墨水屏用「正视图 + 小视角」：近似正交投影，方块变成横平竖直的方块，
+      // 没有透视倾斜和上半面的灰阶渐变，在 300PPI 上边缘最锐利。
+      this.camera.fov = 11;
+      this.cameraBase = { yaw: 0, radius: 104, height: 0, lookY: 10, fov: 11 };
     } else {
-      this.cameraBase = { yaw: 0.26, radius: 33, height: 2.3, lookY: 10, fov: 43 };
+      this.camera.fov = aspect < 0.75 ? 47 : 43;
+      if (aspect < 0.75) {
+        this.cameraBase = { yaw: 0.18, radius: 34.5, height: 1.7, lookY: 9.8, fov: 47 };
+      } else if (aspect < 1.15) {
+        this.cameraBase = { yaw: 0.23, radius: 33.5, height: 2.1, lookY: 9.8, fov: 45 };
+      } else if (window.innerHeight < 520) {
+        this.cameraBase = { yaw: 0.2, radius: 42, height: 1.8, lookY: 10.2, fov: 43 };
+      } else {
+        this.cameraBase = { yaw: 0.26, radius: 33, height: 2.3, lookY: 10, fov: 43 };
+      }
     }
     if (this.ink) this.fitInkCamera();
     this.camera.updateProjectionMatrix();
@@ -1596,12 +1624,11 @@ export class PreviewRenderer {
       const block = new THREE.Group();
       const mesh = new THREE.Mesh(this.geo, this.ink ? this.inkMaterials[type] : this.materials[type]);
       block.add(mesh);
-      const line = new THREE.LineSegments(
-        this.edgeGeo,
-        this.ink ? this.inkEdgeMaterials[type] : this.edgeMaterials[type],
-      );
-      line.scale.setScalar(1.02);
-      block.add(line);
+      if (!this.ink) {
+        const line = new THREE.LineSegments(this.edgeGeo, this.edgeMaterials[type]);
+        line.scale.setScalar(1.02);
+        block.add(line);
+      }
       block.position.set((x - cx) * 0.92, (y - cy) * 0.92, 0);
       g.add(block);
     });

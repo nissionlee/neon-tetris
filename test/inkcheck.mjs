@@ -133,8 +133,20 @@ async function runDevice({ width, height, dpr, tag, mobile = true, query = '?ink
   await page.evaluate(() => { document.querySelector('#btn-resume')?.click(); });
   await page.waitForTimeout(300);
 
+  // 连点 DROP：只应该锁定一个方块（同步派发 pointerdown，模拟手指连点）
+  await page.waitForTimeout(400);
+  const dropBefore = await page.evaluate(() => window.__neonTetris.game.pieces);
+  await page.evaluate(() => {
+    const btn = document.querySelector('.touch-btn[data-action="drop"]');
+    for (let i = 0; i < 6; i += 1) {
+      btn.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1, pointerType: 'touch' }));
+    }
+  });
+  await page.waitForTimeout(300);
+  const dropAfter = await page.evaluate(() => window.__neonTetris.game.pieces);
+
   await ctx.close();
-  return { tag, boot, layout, frames: frame1 - frame0, before, afterLeft, rotBefore, rotAfter, paused, errors };
+  return { tag, boot, layout, frames: frame1 - frame0, before, afterLeft, rotBefore, rotAfter, paused, dropBefore, dropAfter, errors };
 }
 
 console.log('NEON TETRIS ink mode checks');
@@ -217,6 +229,7 @@ for (const res of [portrait, raw]) {
     : res.rotAfter.rot === (res.rotBefore.rot + 1) % 4;
   check(`${tag} 旋转按键生效`, rotOk, `${res.rotBefore.type} ${res.rotBefore.rot} → ${res.rotAfter.rot}`);
   check(`${tag} 暂停按键生效`, res.paused === 'paused', res.paused);
+  check(`${tag} 连点 DROP 只落一块`, res.dropAfter === res.dropBefore + 1, `${res.dropBefore} → ${res.dropAfter}`);
   check(`${tag} 无 JS 报错`, res.errors.length === 0, res.errors.join(' | '));
 }
 

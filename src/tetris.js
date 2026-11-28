@@ -1,4 +1,4 @@
-/**
+﻿/**
  * NEON TETRIS — pure game logic.
  * Board rows are stored bottom-up: board[0] is the bottom row.
  * Coordinates are grid cells with +y pointing up.
@@ -19,7 +19,10 @@ export const MAX_LOCK_RESETS = 15;
 export const BASE_DROP_INTERVAL = 0.95;
 export const DROP_CURVE = 0.885;
 export const MIN_DROP_INTERVAL = 0.12;
-export const SPAWN_DELAY = 0.12;
+export const SPAWN_DELAY = 0.15;
+// 硬降冷却：防止手抖/连点导致「按一下连掉两三个方块」
+// 桌面键盘用 0.16s，墨水屏上主程序会调到 0.45s（电子书触摸更容易连点）
+export const HARD_DROP_COOLDOWN = 0.16;
 export const SOFT_DROP_MIN = 0.038;
 export const SOFT_DROP_MAX = 0.06;
 
@@ -153,6 +156,9 @@ export class Tetris {
     this.lockResets = 0;
     this.fallAcc = 0;
     this.spawnDelay = 0;
+    this.dropCooldown = 0;
+    // 瞬降后的静默期，电纸书上会更长（由主程序按模式设置）
+    this.hardDropCooldown = HARD_DROP_COOLDOWN;
     this.state = 'title';
     this.maxCombo = 0;
     this.stats = { tetrises: 0, tspins: 0, maxCombo: 0 };
@@ -367,20 +373,25 @@ export class Tetris {
   }
 
   hardDrop() {
-    if (this.state !== 'playing' || !this.piece) return;
+    if (this.state !== 'playing' || !this.piece) return false;
+    // 新方块还在入场缓冲里，或刚硬降过一次：直接忽略，避免连点把下一块也砸下去
+    if (this.spawnDelay > 0 || this.dropCooldown > 0) return false;
     let dist = 0;
     while (this.canPlace({ ...this.piece, y: this.piece.y - 1 })) {
       this.piece.y -= 1;
       dist += 1;
     }
     this.score += dist * 2;
+    this.dropCooldown = this.hardDropCooldown || HARD_DROP_COOLDOWN;
     this.emit('harddrop', { dist, piece: this.clonePiece(this.piece) });
     this.lockPiece(true);
+    return true;
   }
 
   update(dt) {
     if (this.state !== 'playing' || !this.piece || dt <= 0) return;
     this.elapsed += dt;
+    if (this.dropCooldown > 0) this.dropCooldown = Math.max(0, this.dropCooldown - dt);
 
     // 入场缓冲：新方块先静止一小会儿（软降不受影响），避免刚出现就开始下坠。
     if (this.spawnDelay > 0) {

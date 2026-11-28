@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';
+﻿import assert from 'node:assert/strict';
 import { Tetris, TYPES, SHAPES, COLS, ROWS } from '../src/tetris.js';
 
 let passed = 0;
@@ -70,6 +70,8 @@ test('single line clear scores and updates stats', () => {
   game.board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
   for (let x = 0; x < 9; x += 1) game.board[0][x] = 'T';
   game.piece = { type: 'I', rot: 1, x: 7, y: 0 };
+  game.spawnDelay = 0;
+  game.dropCooldown = 0;
   game.hardDrop();
   assert.equal(game.lines, 1);
   assert.equal(game.score, 100);
@@ -84,6 +86,8 @@ test('tetris clears four rows at once', () => {
   }
   game.piece = { type: 'I', rot: 1, x: 7, y: 0 };
   const before = game.lines;
+  game.spawnDelay = 0;
+  game.dropCooldown = 0;
   game.hardDrop();
   assert.equal(game.lines, before + 4);
   assert.equal(game.stats.tetrises, 1);
@@ -106,6 +110,8 @@ test('ten lines level up the game', () => {
     game.board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
     for (let x = 0; x < 9; x += 1) game.board[0][x] = 'T';
     game.piece = { type: 'I', rot: 1, x: 7, y: 0 };
+    game.spawnDelay = 0;
+    game.dropCooldown = 0;
     game.hardDrop();
   }
   assert.equal(game.lines, 10);
