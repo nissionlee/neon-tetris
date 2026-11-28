@@ -1,5 +1,5 @@
-import assert from 'node:assert/strict';
-import { Tetris, ROWS, COLS, MIN_DROP_INTERVAL, SPAWN_DELAY, LOCK_DELAY } from '../src/tetris.js';
+﻿import assert from 'node:assert/strict';
+import { Tetris, ROWS, COLS, MIN_DROP_INTERVAL, SPAWN_DELAY, LOCK_DELAY, HARD_DROP_COOLDOWN } from '../src/tetris.js';
 
 let passed = 0;
 function test(name, fn) {
@@ -80,6 +80,40 @@ test('lock delay is long enough to nudge a grounded piece', () => {
   assert.ok(game.piece, 'piece should still be on the board before the lock delay elapses');
   game.move(1);
   assert.equal(game.piece.x, 4);
+});
+
+test('连点瞬降不会连着砸下好几块', () => {
+  const game = new Tetris({ rng: () => 0.31 });
+  game.start();
+  game.board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  game.spawnDelay = 0;
+  game.dropCooldown = 0;
+  const before = game.pieces;
+  assert.equal(game.hardDrop(), true, '第一次瞬降应该生效');
+  // 手抖连点：全部应该被冷却/入场缓冲吃掉
+  for (let i = 0; i < 6; i += 1) assert.equal(game.hardDrop(), false, '冷却期内的瞬降应该被忽略');
+  assert.equal(game.pieces, before + 1, '只应该锁定一个方块');
+});
+
+test('冷却结束后瞬降恢复可用', () => {
+  const game = new Tetris({ rng: () => 0.62 });
+  game.start();
+  game.board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  game.spawnDelay = 0;
+  game.dropCooldown = 0;
+  game.hardDrop();
+  const frames = Math.ceil((SPAWN_DELAY + HARD_DROP_COOLDOWN) * 60) + 6;
+  for (let i = 0; i < frames; i += 1) game.update(1 / 60);
+  assert.equal(game.hardDrop(), true, '冷却结束后应该能再次瞬降');
+});
+
+test('新方块入场缓冲期间瞬降不生效', () => {
+  const game = new Tetris({ rng: () => 0.77 });
+  game.start();
+  game.board = Array.from({ length: ROWS }, () => Array(COLS).fill(null));
+  game.spawnPiece();
+  assert.ok(game.spawnDelay > 0, '刚出场应该处于入场缓冲');
+  assert.equal(game.hardDrop(), false, '缓冲期内瞬降应该被忽略');
 });
 
 console.log(`\n${passed} pacing checks passed.`);
