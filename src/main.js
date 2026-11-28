@@ -234,6 +234,65 @@ function registerServiceWorker() {
   });
 }
 
+/* --------------------------- 安装到桌面 / 全屏 --------------------------- */
+let deferredInstall = null;
+
+function initShellButtons() {
+  const installBtn = $('#btn-install');
+  const fullBtn = $('#btn-full');
+
+  // 浏览器认为可以安装时才把按钮亮出来
+  window.addEventListener('beforeinstallprompt', (event) => {
+    event.preventDefault();
+    deferredInstall = event;
+    document.body.dataset.canInstall = '1';
+  });
+  window.addEventListener('appinstalled', () => {
+    deferredInstall = null;
+    document.body.dataset.canInstall = '0';
+    showToast('已添加到桌面');
+  });
+  if (installBtn) installBtn.addEventListener('click', installApp);
+
+  const canFullscreen = !!(document.documentElement.requestFullscreen);
+  document.body.dataset.canFullscreen = canFullscreen ? '1' : '0';
+  if (fullBtn) {
+    if (!canFullscreen) fullBtn.style.display = 'none';
+    fullBtn.addEventListener('click', toggleFullscreen);
+  }
+  document.addEventListener('fullscreenchange', () => {
+    document.body.dataset.fullscreen = document.fullscreenElement ? '1' : '0';
+    stage?.resize?.();
+    syncSafeArea();
+  });
+}
+
+async function installApp() {
+  if (!deferredInstall) {
+    showToast('浏览器菜单里找「添加到主屏幕 / 安装应用」');
+    return;
+  }
+  deferredInstall.prompt();
+  try {
+    const { outcome } = await deferredInstall.userChoice;
+    showToast(outcome === 'accepted' ? '已添加到桌面' : '取消了安装');
+  } catch (_) { /* ignore */ }
+  deferredInstall = null;
+  document.body.dataset.canInstall = '0';
+}
+
+async function toggleFullscreen() {
+  try {
+    if (document.fullscreenElement) {
+      await document.exitFullscreen();
+      return;
+    }
+    await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+  } catch (_) {
+    showToast('这个浏览器不支持全屏');
+  }
+}
+
 function syncSafeArea() {
   if (!stage || !inkMode) return;
   const hud = $('#mobile-hud');
@@ -273,6 +332,7 @@ function init() {
   }
 
   bindUI();
+  initShellButtons();
   bindInput();
   bindTouch();
   updateBest();
