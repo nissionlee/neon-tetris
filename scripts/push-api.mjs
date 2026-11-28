@@ -105,5 +105,4 @@ await api(`/repos/${OWNER}/${REPO}/git/refs/heads/${BRANCH}`, {
   body: JSON.stringify({ sha: commit.sha, force: false }),
 });
 console.log(`✓ 已通过 API 提交：${commit.sha.slice(0, 7)}`);
-// 本地把 origin 指向新提交，方便之后正常 push / pull
-try { git(['update-ref', `refs/remotes/origin/${BRANCH}`, commit.sha]); } catch (_) { /* ignore */ }
+console.log('本地与远端内容一致；网络恢复后如需正常 push，可先 git fetch && git reset --hard origin/main');
