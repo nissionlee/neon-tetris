@@ -1,4 +1,4 @@
-{
+﻿{
   "name": "neon-tetris-3d",
   "private": true,
   "version": "1.0.0",
@@ -14,7 +14,8 @@
     "test:ink": "node test/inkcheck.mjs",
     "capture": "node test/capture.mjs",
     "deploy": "node build.mjs --minify && node scripts/deploy.mjs",
-    "deploy:preview": "node build.mjs --minify && node scripts/deploy.mjs --preview"
+    "deploy:preview": "node build.mjs --minify && node scripts/deploy.mjs --preview",
+    "push:api": "node scripts/push-api.mjs"
   },
   "dependencies": {
     "three": "0.187.0"
