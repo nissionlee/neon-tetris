@@ -1,5 +1,5 @@
 /* 霓虹立方 service worker：联网优先，断网回退缓存 */
-const CACHE = 'neon-tetris-v3';
+const CACHE = 'neon-tetris-v4';
 const SHELL = [
   './',
   './index.html',
