@@ -1,7 +1,7 @@
 ﻿{
   "name": "neon-tetris-3d",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "彩色 3D 网页俄罗斯方块 — three.js, WebGL, 霓虹光效, WebAudio 合成音乐",
   "type": "module",
   "scripts": {
